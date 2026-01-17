@@ -1,0 +1,9 @@
+version: '3'
+services:
+  web:
+    build:
+      context: .
+      args:
+        # Paste your real keys here!
+    ports:
+      - "3000:3000"
