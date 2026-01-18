@@ -3,7 +3,14 @@ services:
   web:
     build:
       context: .
+      # 1. Used during "npm run build" (Bakes into JS)
       args:
-        # Paste your real keys here!
+        # ✅ Correct (Matches your screenshot)
+    
+    # 2. Used when the app Starts (Server-Side Rendering)
+    environment:
+      # 👇 FIX THIS LINE (It was still "polished-lionfish")
+      
+      
     ports:
       - "3000:3000"
