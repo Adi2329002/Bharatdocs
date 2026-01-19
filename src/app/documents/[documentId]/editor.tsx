@@ -24,7 +24,6 @@ import Placeholder from "@tiptap/extension-placeholder"
 
 export const Editor = () => {
   const { setEditor } = useEditorStore()
-
   const editor = useEditor({
     onCreate({ editor }) {
       setEditor(editor)
@@ -44,6 +43,7 @@ export const Editor = () => {
     },
     extensions: [
       StarterKit.configure({
+        history: false,
         bulletList: {
           keepMarks: true,
           keepAttributes: false,
@@ -81,7 +81,6 @@ export const Editor = () => {
         placeholder: "यहाँ टाइप करें... Start typing here...",
       }),
     ],
-    content: "<p>नमस्ते India!</p>",
     immediatelyRender: false,
   })
 
