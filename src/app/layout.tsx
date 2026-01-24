@@ -1,3 +1,4 @@
+import "regenerator-runtime/runtime"; // 👈 THIS FIXES SPEECH-TO-TEXT
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
