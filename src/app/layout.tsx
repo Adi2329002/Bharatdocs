@@ -3,6 +3,9 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 
+import ThemeToggle from "../components/ui/theme-toggle";
+import { ThemeProvider } from "next-themes";
+
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
@@ -16,9 +19,25 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className={inter.className} suppressHydrationWarning={true}>
-          {children}
+    <html lang="en" suppressHydrationWarning>
+      <body
+        className={`${inter.className} bg-background text-foreground transition-colors duration-200`}
+      >
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="light"
+          enableSystem={false}
+          storageKey="bharatdocs-theme"
+        >
+
+            {/* Top Right Theme Toggle */}
+            <div className="fixed top-4 right-4 z-50">
+              <ThemeToggle />
+            </div>
+
+            {children}
+
+        </ThemeProvider>
       </body>
     </html>
   );
