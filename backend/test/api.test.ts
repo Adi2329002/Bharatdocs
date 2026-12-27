@@ -32,13 +32,27 @@ async function call(path: string, cookie = "", method = "GET", body?: unknown) {
   return { status: response.status, body: (await response.json()) as any, headers: response.headers };
 }
 
+const emailsTo = (name: string) => emails.filter((message) => message.includes(`To: ${email(name)}`));
+const password = "correct horse battery";
+const callbackURL = "/signin?confirmed=1&next=%2Fdocuments%2Fx";
+const register = (name: string) => call("/auth/sign-up/email", "", "POST", { name, email: email(name), password, callbackURL });
+const signInAs = (name: string, cookie = "") => call("/auth/sign-in/email", cookie, "POST", { email: email(name), password, callbackURL });
+
+/** The link in the newest confirmation email to this person. */
+async function confirmationLink(name: string, count = 1) {
+  const links = () => emailsTo(name).flatMap((message) => message.match(/http:\S+\/api\/auth\/verify-email\S+/g) ?? []);
+  await eventually(() => links().length >= count, "no confirmation email");
+  return links().at(-1)!;
+}
+
+/** Signs up, opens the link in the email and signs in. Forgets those emails, so tests see only later ones. */
 async function signUp(name: string) {
-  const { status, headers } = await call("/auth/sign-up/email", "", "POST", {
-    name,
-    email: email(name),
-    password: "correct horse battery",
-  });
+  assert.equal((await register(name)).status, 200);
+  await app.request(await confirmationLink(name));
+  const { status, headers } = await signInAs(name);
   assert.equal(status, 200);
+  await eventually(() => emailsTo(name).length === 2, "no sign-in email");
+  for (const message of emailsTo(name)) emails.splice(emails.indexOf(message), 1);
   return headers.getSetCookie().map((cookie) => cookie.split(";")[0]).join("; ");
 }
 
@@ -108,6 +122,7 @@ before(async () => {
     SMTP_HOST: "127.0.0.1",
     SMTP_PORT: String((mailServer.address() as AddressInfo).port),
     EMAIL_FROM: "BharatDocs <no-reply@example.com>",
+    CONTACT_EMAIL: email("us"),
     GOOGLE_CLIENT_ID: "google-id",
     GOOGLE_CLIENT_SECRET: "google-secret",
     MICROSOFT_CLIENT_ID: "microsoft-id",
@@ -149,6 +164,52 @@ test("wrong password is refused, right password signs in", async () => {
   const signIn = (password: string) => call("/auth/sign-in/email", "", "POST", { email: email("owner"), password });
   assert.equal((await signIn("wrong password")).status, 401);
   assert.equal((await signIn("correct horse battery")).status, 200);
+});
+
+test("an address has to be confirmed before signing in or being invited", async () => {
+  const signedUp = await register("newcomer");
+  assert.deepEqual([signedUp.status, signedUp.body.token, signedUp.headers.getSetCookie().length], [200, null, 0]);
+  const invite = () => call(`/documents/${documentId}/collaborators`, owner, "POST", { email: email("newcomer") });
+  assert.equal((await invite()).status, 400);
+
+  await confirmationLink("newcomer");
+  const early = await signInAs("newcomer");
+  assert.deepEqual([early.status, early.body.message], [403, "Email not verified"]);
+  const link = await confirmationLink("newcomer", 2);
+
+  const forged = await app.request(link.replace(/token=[^&]+/, "token=x"));
+  assert.match(forged.headers.get("location")!, /^\/signin\?confirmed=1&next=%2Fdocuments%2Fx&error=INVALID_TOKEN$/);
+  assert.equal((await signInAs("newcomer")).status, 403);
+
+  const opened = await app.request(link);
+  assert.equal(opened.headers.get("location"), "/signin?confirmed=1&next=%2Fdocuments%2Fx");
+  assert.equal(opened.headers.getSetCookie().length, 0, "opening the link signs nobody in");
+  assert.equal((await signInAs("newcomer")).status, 200);
+  assert.equal((await invite()).status, 201);
+
+  // Signing up again looks the same from outside, and only the owner of the address is told.
+  assert.equal((await register("newcomer")).body.token, null);
+  await eventually(() => emailsTo("newcomer").some((message) => message.includes("already has one")), "the owner was not told");
+});
+
+test("a password reset confirms the address too", async () => {
+  await register("squatted");
+  await call("/auth/request-password-reset", "", "POST", { email: email("squatted"), redirectTo: "/reset-password" });
+  const find = () => emailsTo("squatted").flatMap((message) => message.match(/http:\S+\/api\/auth\/reset-password\/\S+/g) ?? [])[0];
+  await eventually(() => !!find(), "no email");
+  const token = new URL((await app.request(find()!)).headers.get("location")!, "http://localhost:3000").searchParams.get("token");
+  assert.equal((await call("/auth/reset-password", "", "POST", { token, newPassword: "the real owner's" })).status, 200);
+  assert.equal((await signInAs("squatted")).status, 401);
+  assert.equal((await call("/auth/sign-in/email", "", "POST", { email: email("squatted"), password: "the real owner's" })).status, 200);
+});
+
+test("a Microsoft account whose address is not vouched for has to confirm it", async () => {
+  const start = () => call("/auth/sign-in/social", "", "POST", { provider: "microsoft", callbackURL: "/", errorCallbackURL: "/signin" });
+  const claims = { sub: `vague-${run}`, oid: `vague-${run}`, name: "Vague", email: email("vague") };
+  const refused = await comeBackFrom("microsoft", await start(), "", claims);
+  assert.match(refused.location, /^\/signin\?error=email_not_verified/);
+  await app.request(await confirmationLink("vague"));
+  assert.equal((await comeBackFrom("microsoft", await start(), "", claims)).location, "/");
 });
 
 test("strangers cannot read, rename, delete, snapshot or join a document", async () => {
@@ -276,7 +337,7 @@ async function comeBackFrom(provider: "google" | "microsoft", start: Awaited<Ret
 }
 
 test("Google and Microsoft sign-in create accounts but never take over an existing one", async () => {
-  assert.deepEqual((await call("/sign-in-providers")).body, { google: true, microsoft: true, email: true });
+  assert.deepEqual((await call("/sign-in-providers")).body, { google: true, microsoft: true, email: true, contact: true });
   const paths = { callbackURL: "/", errorCallbackURL: "/signin" };
   const signIn = (provider: string) => call("/auth/sign-in/social", "", "POST", { provider, ...paths });
   const me = async (cookie: string) => (await call("/auth/get-session", cookie)).body?.user;
@@ -318,7 +379,6 @@ function authenticatorCode(address: string) {
 }
 
 test("two-factor login asks for a code after the password", async () => {
-  const password = "correct horse battery";
   const cookies = (headers: Headers) => headers.getSetCookie().filter((c) => !/max-age=0/i.test(c)).map((c) => c.split(";")[0]).join("; ");
   const signIn = (cookie = "") => call("/auth/sign-in/email", cookie, "POST", { email: email("careful"), password });
   let session = await signUp("careful");
@@ -351,8 +411,6 @@ test("two-factor login asks for a code after the password", async () => {
   assert.equal((await signIn()).body.twoFactorRedirect, undefined);
 });
 
-const emailsTo = (name: string) => emails.filter((message) => message.includes(`To: ${email(name)}`));
-
 test("each finished sign-in sends one email, without text the visitor chose", async () => {
   // The two-factor test above finished 5 sign-ins of its own. Half-finished ones and turning it on send nothing.
   await eventually(() => emailsTo("careful").length >= 5, "the emails did not arrive");
@@ -384,6 +442,25 @@ test("a forgotten password can be replaced once, which signs out every device", 
   assert.equal((await reset()).status, 400);
   assert.equal((await call("/documents", session)).status, 401);
   assert.equal((await call("/auth/sign-in/email", "", "POST", { email: email("forgetful"), password: "a brand new password" })).status, 200);
+});
+
+test("visitors can write to us, a few times", async () => {
+  const send = (change: object = {}, address = "203.0.113.9") =>
+    app.request("http://localhost:3000/api/contact", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Forwarded-For": address },
+      body: JSON.stringify({ name: "Asha", email: "asha@example.com", message: "Hello there", ...change }),
+    });
+  for (const bad of [{ email: "nope" }, { message: " " }, { name: "a\r\nBcc: x@example.com" }, { message: "x".repeat(5_001) }]) assert.equal((await send(bad)).status, 400);
+  assert.equal((await send({ website: "http://spam.example" })).status, 200);
+  assert.equal(emailsTo("us").length, 0, "robots are ignored");
+  assert.equal((await send()).status, 200);
+  await eventually(() => emailsTo("us").length === 1, "no email");
+  assert.match(emailsTo("us")[0]!, /Reply-To: Asha <asha@example.com>[^]*Hello there/);
+  await send();
+  await send();
+  assert.equal((await send()).status, 429);
+  assert.equal((await send({}, "203.0.113.10")).status, 200);
 });
 
 test("spelling takes only plain words", async () => {

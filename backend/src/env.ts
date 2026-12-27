@@ -29,6 +29,8 @@ const schema = z.object({
   SMTP_PASSWORD: optionalText,
   /** Such as: BharatDocs <no-reply@example.com>. The email server must allow it. */
   EMAIL_FROM: optionalText,
+  /** Receives what visitors write on the contact page. The form is off when this is empty. */
+  CONTACT_EMAIL: z.preprocess((v) => (v === "" ? undefined : v), z.email().optional()),
   /** Optional sign-in buttons. Each one appears when both of its values are set. */
   GOOGLE_CLIENT_ID: optionalText,
   GOOGLE_CLIENT_SECRET: optionalText,

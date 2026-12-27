@@ -63,11 +63,11 @@ const arch = (left: number, top: number) => {
 };
 
 /** A lit window in which a greeting is typed in English letters and appears in its own script. */
-export function GreetingArch() {
+export function GreetingArch({ className }: { className?: string }) {
   const t = useT();
   const greeting = useGreeting();
   return (
-    <div aria-hidden className="relative aspect-[400/560] h-[min(66dvh,38rem)] max-w-full">
+    <div aria-hidden className={cn("relative aspect-[400/560] h-[min(66dvh,38rem)] max-w-full", className)}>
       <svg viewBox="0 0 400 560" className="absolute inset-0 size-full overflow-visible drop-shadow-[0_18px_40px_hsl(221_62%_8%/0.55)]">
         <defs>
           <radialGradient id="arch-light" cx="50%" cy="36%" r="75%">

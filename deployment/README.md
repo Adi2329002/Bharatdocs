@@ -87,7 +87,7 @@ TEST_DATABASE_URL=postgres://user:password@localhost:5432/test npm test --prefix
 **Two-factor login:** account menu → *Two-factor login*. Scan the QR code with an authenticator app such as Aegis or Google Authenticator, then keep the backup codes safe. The code is asked for after the password; Google and Microsoft sign-in use those companies' own checks instead.
 The secrets are encrypted with `AUTH_SECRET`, so changing it later locks out everyone who uses two-factor login.
 
-**Emails:** fill in the `SMTP_` lines and `EMAIL_FROM` in `deployment/.env` and restart. People then get an email after every sign-in, and *Forgot your password?* appears on the sign-in page. Use the details from your mail provider, and add the SPF and DKIM records it gives you to your domain, or the emails may land in spam.
+**Emails:** fill in the `SMTP_` lines and `EMAIL_FROM` in `deployment/.env` and restart. People then have to confirm their address with a link before they can sign in, get an email after every sign-in, and see *Forgot your password?* on the sign-in page. Accounts from before that confirm at their next sign-in, so make sure that emails arrive. To switch on the form on the contact page, set `CONTACT_EMAIL` to the address that should get the messages; the website does not show it. Use the details from your mail provider, and add the SPF and DKIM records it gives you to your domain, or the emails may land in spam.
 
 ## Host It on Your Own Domain
 For a Proxmox LXC container behind a Cloudflare Tunnel, with `www.example.org` as the example. No port has to be opened on your router, and Cloudflare provides HTTPS.
@@ -181,4 +181,4 @@ Before each update the script saves the database to `deployment/backups/` and ke
 To go back, first remove the line from `crontab -e`, set `IMAGE_TAG` in `deployment/.env` to an earlier commit from the *Actions* tab, and run `docker compose -f deployment/docker-compose.yml up -d --no-build`. If the newer version changed the database, restore the backup too.
 
 ### Before inviting the public
-Email addresses are not verified yet, so someone can register with an address they do not own.
+Set up emails (see above). Without them, addresses are not confirmed, and someone can register with one they do not own.

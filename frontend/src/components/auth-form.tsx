@@ -9,7 +9,7 @@ import { providerProblem, ProviderLogo, useCanResetPassword, useSignInProviders 
 import { CodeForm } from "@/components/code-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { api, errorText, type SignInProvider } from "@/lib/api";
+import { api, ApiError, errorText, type SignInProvider } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 
 /** Only paths inside this app, so a crafted link cannot send people to another site after login. */
@@ -17,6 +17,41 @@ function safeNextPath(next: string | null) {
   if (!next) return "/";
   const url = new URL(next, window.location.origin);
   return url.origin === window.location.origin ? url.pathname + url.search : "/";
+}
+
+/** Shown until the person has opened the link in the email. */
+function ConfirmEmail({ email, callbackURL, onBack }: { email: string; callbackURL: string; onBack: () => void }) {
+  const t = useT();
+  const [state, setState] = useState<"waiting" | "busy" | "sent">("waiting");
+  const [error, setError] = useState("");
+
+  const sendAgain = async () => {
+    setError("");
+    setState("busy");
+    try {
+      await api.auth.sendConfirmation(email, callbackURL);
+      setState("sent");
+    } catch (e) {
+      setError(errorText(e));
+      setState("waiting");
+    }
+  };
+
+  return (
+    <div className="w-full max-w-sm">
+      <h1 className="font-display text-3xl">{t("Check your email")}</h1>
+      <p role="status" className="mt-4 break-words text-sm">{t("We sent an email to {email}. Open the link in it to confirm your address, then sign in.", { email })}</p>
+      {error && <p role="alert" className="mt-4 text-sm text-red-600 dark:text-red-400">{t(error)}</p>}
+      {state === "sent" ? (
+        <p role="status" className="mt-6 text-sm text-muted-foreground">{t("Sent again. Please also look in your spam folder.")}</p>
+      ) : (
+        <Button type="button" variant="outline" size="lg" disabled={state === "busy"} onClick={sendAgain} className="mt-6 w-full">
+          {t(state === "busy" ? "Please wait..." : "Send it again")}
+        </Button>
+      )}
+      <Link href={callbackURL.replace("confirmed=1&", "").replace("?confirmed=1", "")} onClick={onBack} className="mt-6 inline-block text-sm font-medium text-primary hover:underline">{t("Back to sign in")}</Link>
+    </div>
+  );
 }
 
 export function AuthForm({ mode }: { mode: "signin" | "signup" }) {
@@ -33,6 +68,9 @@ export function AuthForm({ mode }: { mode: "signin" | "signup" }) {
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [needsCode, setNeedsCode] = useState(false);
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState("");
+  const isConfirmed = params.has("confirmed") && !providerError;
+  const callbackURL = `/signin?confirmed=1${next ? `&next=${encodeURIComponent(next)}` : ""}`;
 
   const onSignedIn = () => {
     queryClient.clear();
@@ -47,15 +85,23 @@ export function AuthForm({ mode }: { mode: "signin" | "signup" }) {
     setError("");
     setIsSubmitting(true);
     try {
-      if (isSignUp) await api.auth.signUp({ name: String(form.get("name")).trim(), email, password });
-      else if ((await api.auth.signIn({ email, password })).twoFactorRedirect) {
+      if (isSignUp) {
+        const { token } = await api.auth.signUp({ name: String(form.get("name")).trim(), email, password, callbackURL });
+        if (!token) {
+          setUnconfirmedEmail(email);
+          setIsSubmitting(false);
+          return;
+        }
+      } else if ((await api.auth.signIn({ email, password, callbackURL })).twoFactorRedirect) {
         setNeedsCode(true);
         setIsSubmitting(false);
         return;
       }
       onSignedIn();
     } catch (e) {
-      setError(errorText(e));
+      // Signing in has just sent a new link.
+      if (e instanceof ApiError && e.message === "Email not verified") setUnconfirmedEmail(email);
+      else setError(errorText(e));
       setIsSubmitting(false);
     }
   };
@@ -74,6 +120,7 @@ export function AuthForm({ mode }: { mode: "signin" | "signup" }) {
 
   const otherPage = `${isSignUp ? "/signin" : "/signup"}${next ? `?next=${encodeURIComponent(next)}` : ""}`;
 
+  if (unconfirmedEmail) return <ConfirmEmail email={unconfirmedEmail} callbackURL={callbackURL} onBack={() => setUnconfirmedEmail("")} />;
   if (needsCode) {
     return (
       <CodeForm
@@ -92,6 +139,8 @@ export function AuthForm({ mode }: { mode: "signin" | "signup" }) {
       <p className="mt-1 text-sm text-muted-foreground">
         {t(isSignUp ? "Write and collaborate in Indian languages." : "Sign in to your documents.")}
       </p>
+
+      {isConfirmed && !error && <p role="status" className="mt-4 rounded-md bg-muted px-3 py-2 text-sm">{t("Your email address is confirmed. You can sign in now.")}</p>}
 
       {providers.length > 0 && (
         <div className="mt-6 grid gap-2.5">

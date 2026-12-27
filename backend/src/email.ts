@@ -32,6 +32,36 @@ export function sendPasswordReset(to: string, link: string) {
   ]);
 }
 
+export function sendConfirmation(to: string, link: string) {
+  send(to, "Confirm your email address for BharatDocs", [
+    "Open this link to confirm that this is your address. It works for 24 hours:",
+    link,
+    "If you did not create a BharatDocs account, do not open the link and ignore this email.",
+  ]);
+}
+
+export function sendAccountExists(to: string) {
+  send(to, "You already have a BharatDocs account", [
+    "Someone tried to create a BharatDocs account with this address, but it already has one.",
+    `If this was you, sign in instead:\n${env.APP_URL}/signin`,
+    `If you do not know the password, choose a new one:\n${env.APP_URL}/forgot-password`,
+    "If it was not you, you can ignore this email.",
+  ]);
+}
+
+export const canReceiveMessages = canSendEmail && !!env.CONTACT_EMAIL;
+
+/** Waits, unlike the others: the visitor has to know whether the message really left. */
+export async function sendContactMessage({ name, email, message }: { name: string; email: string; message: string }) {
+  await transport!.sendMail({
+    from: env.EMAIL_FROM ?? env.SMTP_USER,
+    to: env.CONTACT_EMAIL,
+    replyTo: { name, address: email },
+    subject: "Message from the BharatDocs contact page",
+    text: `From: ${name} <${email}>\n(The address is as typed, and not checked.)\n\n${message}\n`,
+  });
+}
+
 /** Only names from these lists, because visitors can put any text in the browser details they send. */
 function describeDevice(userAgent = "") {
   const find = (names: [RegExp, string][]) => names.find(([pattern]) => pattern.test(userAgent))?.[1];

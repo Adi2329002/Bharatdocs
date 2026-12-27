@@ -32,8 +32,8 @@ import { direction, findLanguage, htmlLanguage, LANGUAGE_COOKIE, loadMessages } 
 import { Providers } from "./providers";
 
 export const metadata: Metadata = {
-  title: "BharatDocs",
-  description: "The Indian Word Processor",
+  title: { default: "BharatDocs: the word processor for Indian languages", template: "%s | BharatDocs" },
+  description: "Type in English letters and write in your own script. Translate, and work together live, in 15 Indian languages.",
 };
 
 // The keyboard makes the page shorter instead of covering it, so the toolbar and the cursor stay in view on phones.

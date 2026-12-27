@@ -17,6 +17,9 @@ const SCRIPTS: Record<string, string> = {
   te: "telugu",
 };
 
+/** Not Urdu: its spelling leaves out vowels, so letters cannot simply be exchanged. */
+export const canTransliterate = (languageCode: string) => Object.hasOwn(SCRIPTS, languageCode);
+
 /** Languages that usually drop the final "a" sound: "bhaarat" is भारत, not भारत्. */
 const DROPS_FINAL_A = new Set(["as", "bn", "gu", "hi", "mr", "ne", "or", "pa"]);
 

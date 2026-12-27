@@ -63,10 +63,12 @@ async function request<T>(path: string, method = "GET", body?: unknown): Promise
 export const api = {
   auth: {
     me: async () => (await request<{ user: User } | null>("/auth/get-session"))?.user ?? null,
-    signIn: (input: { email: string; password: string }) => request<{ twoFactorRedirect?: boolean }>("/auth/sign-in/email", "POST", input),
-    signUp: (input: { name: string; email: string; password: string }) =>
-      request("/auth/sign-up/email", "POST", input),
-    providers: () => request<Record<SignInProvider | "email", boolean>>("/sign-in-providers"),
+    signIn: (input: { email: string; password: string; callbackURL: string }) => request<{ twoFactorRedirect?: boolean }>("/auth/sign-in/email", "POST", input),
+    /** Without a token the address has to be confirmed first. The link in the email leads to callbackURL. */
+    signUp: (input: { name: string; email: string; password: string; callbackURL: string }) =>
+      request<{ token: string | null }>("/auth/sign-up/email", "POST", input),
+    sendConfirmation: (email: string, callbackURL: string) => request("/auth/send-verification-email", "POST", { email, callbackURL }),
+    providers: () => request<Record<SignInProvider | "email" | "contact", boolean>>("/sign-in-providers"),
     /** These two give the Google or Microsoft address to continue at. They come back to the given paths. */
     signInWith: (provider: SignInProvider, callbackURL: string, errorCallbackURL: string) =>
       request<{ url: string }>("/auth/sign-in/social", "POST", { provider, callbackURL, errorCallbackURL, disableRedirect: true }),
@@ -86,6 +88,7 @@ export const api = {
       turnOff: (password: string) => request("/auth/two-factor/disable", "POST", { password }),
     },
   },
+  contact: (input: { name: string; email: string; message: string; website: string }) => request("/contact", "POST", input),
   documents: {
     list: () => request<{ owned: DocumentSummary[]; shared: DocumentSummary[] }>("/documents"),
     get: (id: string) => request<DocumentDetails>(`/documents/${id}`),

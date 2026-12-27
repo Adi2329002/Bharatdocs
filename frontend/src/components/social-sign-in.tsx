@@ -26,7 +26,7 @@ export function ProviderLogo({ id, className = "size-[18px]" }: { id: SignInProv
   );
 }
 
-const useSignInOptions = () => useQuery({ queryKey: ["sign-in-providers"], queryFn: api.auth.providers, staleTime: Infinity });
+export const useSignInOptions = () => useQuery({ queryKey: ["sign-in-providers"], queryFn: api.auth.providers, staleTime: Infinity });
 
 /** The providers whose keys are set on this server. */
 export function useSignInProviders() {
@@ -40,6 +40,8 @@ export const useCanResetPassword = () => !!useSignInOptions().data?.email;
 /** What went wrong at Google or Microsoft, from the code they or we put in the address. */
 export function providerProblem(code: string) {
   if (code === "account_not_linked") return "You already have an account with this email. Sign in with your password, then connect Google or Microsoft in the account menu.";
+  if (code === "email_not_verified") return "Please confirm your email address first. We sent you a link.";
+  if (code === "TOKEN_EXPIRED" || code === "INVALID_TOKEN") return "This link has expired. Sign in to get a new one.";
   if (code === "access_denied") return "Sign-in was cancelled.";
   if (/email.*(match|different)|different.*email/i.test(code)) return "That account uses a different email address.";
   return "Could not sign in that way. Please try again.";

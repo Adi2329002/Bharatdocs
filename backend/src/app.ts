@@ -3,8 +3,10 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { auth, signInProviders } from "./auth.js";
 import { db } from "./db/index.js";
+import { canReceiveMessages } from "./email.js";
 import { HttpError, type AppEnv } from "./http.js";
 import { aiRoutes } from "./routes/ai.js";
+import { contactRoutes } from "./routes/contact.js";
 import { documentRoutes } from "./routes/documents.js";
 import { spellingRoutes } from "./routes/spelling.js";
 
@@ -21,9 +23,11 @@ app.get("/api/health", async (c) => {
   return c.json({ ok: true });
 });
 
-app.get("/api/sign-in-providers", (c) => c.json(signInProviders));
+app.get("/api/sign-in-providers", (c) => c.json({ ...signInProviders, contact: canReceiveMessages }));
 
 app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
+
+app.route("/api/contact", contactRoutes);
 
 // Everything registered below needs a signed-in user.
 app.use("/api/*", async (c, next) => {

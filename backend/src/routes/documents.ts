@@ -6,6 +6,7 @@ import { disconnectDocument } from "../collab.js";
 import { createCollabToken } from "../collab-token.js";
 import { db } from "../db/index.js";
 import { collaborators, documents, user, versions } from "../db/schema.js";
+import { canSendEmail } from "../email.js";
 import { env } from "../env.js";
 import { HttpError, parseBody, type AppEnv } from "../http.js";
 
@@ -77,9 +78,11 @@ export const documentRoutes = new Hono<AppEnv>()
   .post("/:id/collaborators", async (c) => {
     const document = await requireDocument(c.req.param("id"), c.get("user").id, true);
     const { email } = await parseBody(c, z.object({ email: z.string().trim().toLowerCase().pipe(z.email()) }));
-    const [invitee] = await db.select({ id: user.id }).from(user).where(eq(user.email, email));
+    const [invitee] = await db.select({ id: user.id, emailVerified: user.emailVerified }).from(user).where(eq(user.email, email));
     if (!invitee) throw new HttpError(404, "No BharatDocs account uses this email. Ask them to sign up first.");
     if (invitee.id === document.ownerId) throw new HttpError(400, "You already own this document");
+    // Otherwise someone could sign up with another person's address and receive documents meant for them.
+    if (canSendEmail && !invitee.emailVerified) throw new HttpError(400, "This person has not confirmed their email address yet. Ask them to sign in; they will get a link.");
     await db.insert(collaborators).values({ documentId: document.id, userId: invitee.id }).onConflictDoNothing();
     return c.json({ ok: true }, 201);
   })

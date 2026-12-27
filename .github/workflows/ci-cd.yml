@@ -129,6 +129,7 @@ jobs:
           for path in /signin /signup /api/health /api/sign-in-providers; do
             curl -fsS --retry 10 --retry-delay 2 --retry-all-errors -o /dev/null -w "$path %{http_code}\n" "http://localhost:3000$path"
           done
+          curl -fsSI http://localhost:3000/signin | grep -i "frame-ancestors 'none'"
       - name: Translate real sentences
         run: docker compose exec -T translator python - http://localhost:8000 < translator/check_model.py
       - name: Show logs

@@ -1,22 +1,14 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { env } from "../env.js";
-import { HttpError, parseBody, type AppEnv } from "../http.js";
+import { HttpError, parseBody, rateLimiter, type AppEnv } from "../http.js";
 
 /** AI features run on self-hosted open-source models: IndicTrans2 to translate, Ollama for text, whisper.cpp for speech. */
 
-/** Counts translations apart: they are quick, and typing sends one for each sentence. */
-function rateLimiter(requestsPerMinute: number) {
-  const recentRequests = new Map<string, number[]>();
-  return (userId: string) => {
-    const cutoff = Date.now() - 60_000;
-    const recent = (recentRequests.get(userId) ?? []).filter((time) => time > cutoff);
-    if (recent.length >= requestsPerMinute) throw new HttpError(429, "Too many AI requests. Try again in a minute.");
-    recentRequests.set(userId, [...recent, Date.now()]);
-  };
-}
-const limitTranslations = rateLimiter(60);
-const limitRate = rateLimiter(20);
+/** Translations are counted apart: they are quick, and typing sends one for each sentence. */
+const TOO_MANY = "Too many AI requests. Try again in a minute.";
+const limitTranslations = rateLimiter(60, TOO_MANY);
+const limitRate = rateLimiter(20, TOO_MANY);
 
 const LANGUAGES: Record<string, string> = {
   "en-IN": "English", as: "Assamese", bn: "Bengali", gu: "Gujarati", hi: "Hindi", kn: "Kannada", ml: "Malayalam", mr: "Marathi",

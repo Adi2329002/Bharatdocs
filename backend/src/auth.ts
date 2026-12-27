@@ -1,9 +1,10 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { eq } from "drizzle-orm";
 import { twoFactor } from "better-auth/plugins/two-factor";
 import { db } from "./db/index.js";
 import * as schema from "./db/schema.js";
-import { canSendEmail, loginEmails, sendPasswordReset } from "./email.js";
+import { canSendEmail, loginEmails, sendAccountExists, sendConfirmation, sendPasswordReset } from "./email.js";
 import { env } from "./env.js";
 
 const google = env.GOOGLE_CLIENT_ID &&
@@ -18,6 +19,8 @@ const microsoft = env.MICROSOFT_CLIENT_ID &&
     disableDefaultScope: true,
     scope: ["openid", "profile", "email"],
     disableProfilePhoto: true,
+    // Microsoft does not say for every account whether the person owns the address.
+    requireEmailVerification: canSendEmail,
   };
 
 /** Which sign-in buttons to show, and whether passwords can be reset by email. */
@@ -34,8 +37,26 @@ export const auth = betterAuth({
     enabled: true,
     minPasswordLength: 8,
     revokeSessionsOnPasswordReset: true,
-    ...(canSendEmail && { sendResetPassword: async ({ user, url }) => sendPasswordReset(user.email, url) }),
+    // Without a mail server nobody could confirm an address, so then it is not asked for.
+    requireEmailVerification: canSendEmail,
+    ...(canSendEmail && {
+      sendResetPassword: async ({ user, url }) => sendPasswordReset(user.email, url),
+      // The link arrived, so the address is theirs.
+      onPasswordReset: async ({ user }) => void (await db.update(schema.user).set({ emailVerified: true }).where(eq(schema.user.id, user.id))),
+      // The page answers the same for new and known addresses, so only the owner of the address learns of it.
+      onExistingUserSignUp: async ({ user }) => sendAccountExists(user.email),
+    }),
   },
+  ...(canSendEmail && {
+    emailVerification: {
+      sendVerificationEmail: async ({ user, url }) => sendConfirmation(user.email, url),
+      sendOnSignUp: true,
+      sendOnSignIn: true,
+      expiresIn: 24 * 60 * 60,
+      // Someone else may have signed up with this address. Opening the link must not bring its owner into that account.
+      autoSignInAfterVerification: false,
+    },
+  }),
   socialProviders: { ...(google && { google }), ...(microsoft && { microsoft }) },
   account: {
     accountLinking: {

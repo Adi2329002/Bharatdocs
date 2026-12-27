@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Brand, Mandala, PrintBorder, PrintField } from "@/components/brand";
 import { GreetingArch, GreetingBand } from "@/components/greeting-arch";
 import { LanguageSelect } from "@/components/language-select";
@@ -24,7 +25,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       <section className="relative flex flex-1 flex-col overflow-hidden px-4 py-4 sm:px-8">
         <Mandala className="absolute -bottom-72 -end-72 size-[44rem] opacity-[0.07] dark:opacity-[0.1]" />
         <div className="relative flex items-center justify-between gap-3">
-          <Brand />
+          <Link href="/" className="rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><Brand /></Link>
           <div className="flex items-center gap-2">
             <LanguageSelect className="h-8" />
             <ThemeToggle />

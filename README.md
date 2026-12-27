@@ -1,7 +1,7 @@
 # BharatDocs
 **A word processor for Indian languages, in your web browser.** Write in your own script, work together live, and use the whole app in your own language.
 
-Website: **[www.bharatdocs.org](https://www.bharatdocs.org)** (opening soon)
+Website: **[www.bharatdocs.org](https://www.bharatdocs.org)**
 
 ![A Hindi document with a table of five Indian scripts, open in the BharatDocs editor](docs/images/editor.png)
 
