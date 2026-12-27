@@ -37,3 +37,8 @@ next-env.d.ts
 # secrets
 .env
 .env.local
+
+__pycache__/
+
+deployment/backups/
+deployment/.update.lock

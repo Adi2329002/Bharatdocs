@@ -45,11 +45,6 @@ import "@fontsource/space-mono/400.css";
 import "@fontsource/space-mono/700.css";
 import "@fontsource/inconsolata/400.css";
 import "@fontsource/inconsolata/700.css";
-import "@fontsource/noto-sans-devanagari/400.css";
-import "@fontsource/noto-sans-devanagari/700.css";
-import "@fontsource/noto-sans-bengali/400.css";
-import "@fontsource/noto-sans-bengali/700.css";
-import "@fontsource/noto-sans-tamil/400.css";
-import "@fontsource/noto-sans-tamil/700.css";
-import "@fontsource/noto-sans-telugu/400.css";
-import "@fontsource/noto-sans-telugu/700.css";
+import "@fontsource/noto-nastaliq-urdu/400.css";
+import "@fontsource/noto-nastaliq-urdu/700.css";
+// The other Noto fonts come with the root layout, because the menus use them too.

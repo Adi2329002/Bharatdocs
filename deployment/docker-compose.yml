@@ -1,5 +1,7 @@
 name: bharatdocs
 
+# Images are built here with --build, or downloaded once GitHub has built them (README: Automatic Updates).
+
 services:
   postgres:
     image: postgres:18-alpine
@@ -18,6 +20,7 @@ services:
     restart: unless-stopped
 
   backend:
+    image: ghcr.io/adi2329002/bharatdocs-backend:${IMAGE_TAG:-local}
     build:
       context: ../backend
       dockerfile: ../deployment/backend.Dockerfile
@@ -25,38 +28,101 @@ services:
       DATABASE_URL: postgres://bharatdocs:${POSTGRES_PASSWORD}@postgres:5432/bharatdocs
       AUTH_SECRET: ${AUTH_SECRET:?set it in deployment/.env}
       APP_URL: ${APP_URL:-http://localhost:3000}
-      COLLAB_PUBLIC_URL: ${COLLAB_PUBLIC_URL:-ws://localhost:4001}
+      COLLAB_PUBLIC_URL: ${COLLAB_PUBLIC_URL:-ws://localhost:3000/live}
+      TRANSLATOR_URL: ${TRANSLATOR_URL:-}
       OLLAMA_URL: ${OLLAMA_URL:-}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma4:e4b}
       WHISPER_URL: ${WHISPER_URL:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
+      MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-}
+      MICROSOFT_TENANT_ID: ${MICROSOFT_TENANT_ID:-common}
     depends_on:
       postgres:
         condition: service_healthy
-    ports:
-      - "4001:4001" # live editing; the API itself is reached through the frontend
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:4000/api/health"]
+      interval: 10s
+      start_period: 30s
     restart: unless-stopped
 
   frontend:
+    image: ghcr.io/adi2329002/bharatdocs-frontend:${IMAGE_TAG:-local}
     build:
       context: ../frontend
       dockerfile: ../deployment/frontend.Dockerfile
     depends_on:
       - backend
-    ports:
-      - "3000:3000"
     restart: unless-stopped
 
-  # --- Optional AI services: docker compose --profile ai up ---
+  # The only service open to visitors
+  nginx:
+    image: nginx:1.30-alpine
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - frontend
+      - backend
+    ports:
+      - "${HTTP_PORT:-3000}:80"
+    restart: unless-stopped
 
-  ollama:
+  # Optional: puts the site on the internet without opening a port at home. Started by COMPOSE_PROFILES=tunnel.
+  # In Cloudflare, point the hostname at http://nginx:8080
+  cloudflared:
+    profiles: [tunnel]
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on:
+      - nginx
+    restart: unless-stopped
+
+  # --- Optional AI, switched on by COMPOSE_PROFILES in .env (README: AI Features) ---
+
+  # Translate: IndicTrans2, on the processor
+  translator:
+    profiles: [translate]
+    image: ghcr.io/adi2329002/bharatdocs-translator:${IMAGE_TAG:-local}
+    build:
+      context: ../translator
+      dockerfile: ../deployment/translator.Dockerfile
+    environment:
+      THREADS: ${TRANSLATOR_THREADS:-4}
+    restart: unless-stopped
+
+  # Ask AI and grammar. Use one of these two: "ai" on the processor, or "ai-gpu" on an NVIDIA card.
+  ollama: &ollama
     profiles: [ai]
     image: ollama/ollama
     volumes:
       - ollama-models:/root/.ollama
     restart: unless-stopped
 
+  ollama-gpu:
+    <<: *ollama
+    profiles: [ai-gpu]
+    networks:
+      default:
+        aliases: [ollama]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  # Voice typing, on the processor
   whisper:
-    profiles: [ai]
+    profiles: [voice]
     image: ghcr.io/ggml-org/whisper.cpp:main
     entrypoint: ["bash", "-c"]
     command:

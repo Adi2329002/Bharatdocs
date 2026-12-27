@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { createHmac, generateKeyPairSync, sign } from "node:crypto";
 import { createServer, type Server as HttpServer } from "node:http";
-import type { AddressInfo } from "node:net";
+import { type AddressInfo, createServer as createTcpServer, type Server as TcpServer } from "node:net";
 import { after, before, test } from "node:test";
 import { HocuspocusProvider } from "@hocuspocus/provider";
 import * as Y from "yjs";
@@ -11,6 +12,9 @@ if (!databaseUrl) throw new Error("Set TEST_DATABASE_URL to a throwaway PostgreS
 
 const COLLAB_PORT = 4901;
 let aiService: HttpServer;
+let mailServer: TcpServer;
+const emails: string[] = [];
+let aiAnswer = "ठीक है";
 let app: typeof import("../src/app.js").app;
 let collab: typeof import("../src/collab.js");
 let tokens: typeof import("../src/collab-token.js");
@@ -69,8 +73,29 @@ before(async () => {
   aiService = createServer((request, response) => {
     response.setHeader("Content-Type", "application/json");
     request.resume().on("end", () =>
-      response.end(JSON.stringify(request.url === "/inference" ? { text: " नमस्ते " } : { message: { content: "ठीक है" } })),
+      response.end(JSON.stringify(request.url === "/inference" ? { text: " नमस्ते " } : request.url === "/translate" ? { texts: ["নমস্কাৰ"] } : { message: { content: aiAnswer } })),
     );
+  }).listen(0);
+  // Just enough of a mail server to receive messages.
+  mailServer = createTcpServer((socket) => {
+    let message: string[] | undefined;
+    let rest = "";
+    socket.write("220 test\r\n");
+    socket.on("data", (data) => {
+      const lines = (rest + data).split("\r\n");
+      rest = lines.pop()!;
+      for (const line of lines) {
+        if (message && line !== ".") message.push(line);
+        else if (message) {
+          emails.push(message.join("\n").replace(/=\n/g, "").replace(/=3D/g, "="));
+          message = undefined;
+          socket.write("250 ok\r\n");
+        } else if (line === "DATA") {
+          message = [];
+          socket.write("354 go\r\n");
+        } else socket.write(line === "QUIT" ? "221 bye\r\n" : "250 ok\r\n");
+      }
+    });
   }).listen(0);
   const aiUrl = `http://127.0.0.1:${(aiService.address() as AddressInfo).port}`;
   Object.assign(process.env, {
@@ -79,6 +104,14 @@ before(async () => {
     COLLAB_PORT: String(COLLAB_PORT),
     OLLAMA_URL: aiUrl,
     WHISPER_URL: aiUrl,
+    TRANSLATOR_URL: aiUrl,
+    SMTP_HOST: "127.0.0.1",
+    SMTP_PORT: String((mailServer.address() as AddressInfo).port),
+    EMAIL_FROM: "BharatDocs <no-reply@example.com>",
+    GOOGLE_CLIENT_ID: "google-id",
+    GOOGLE_CLIENT_SECRET: "google-secret",
+    MICROSOFT_CLIENT_ID: "microsoft-id",
+    MICROSOFT_CLIENT_SECRET: "microsoft-secret",
   });
   database = await import("../src/db/index.js");
   ({ app } = await import("../src/app.js"));
@@ -97,6 +130,7 @@ after(async () => {
   await collab?.collabServer.destroy();
   await database?.pool.end();
   aiService?.close();
+  mailServer?.close();
 });
 
 test("signed-out visitors get nothing", async () => {
@@ -184,7 +218,13 @@ test("live editing refuses forged, expired and mismatched tokens", async () => {
 
 test("AI routes return model output and limit each user", async () => {
   assert.equal((await call("/ai/generate", owner, "POST", { prompt: "Hi" })).body.text, "ठीक है");
-  assert.equal((await call("/ai/translate", owner, "POST", { text: "OK", language: "Hindi" })).body.text, "ठीक है");
+  // IndicTrans2 for most languages, Ollama for those it does not know.
+  const translate = (texts: string[], language: string) => call("/ai/translate", owner, "POST", { texts, language });
+  assert.deepEqual((await translate(["Hello"], "as")).body, { texts: ["নমস্কাৰ"] });
+  assert.deepEqual((await translate(["OK", "Fine"], "si")).body, { texts: ["ठीक है", "ठीक है"] });
+  assert.equal((await translate(["Hello"], "toString")).status, 400);
+  assert.equal((await translate(["x".repeat(6_000), "x".repeat(6_000)], "as")).status, 400);
+  assert.equal((await call("/ai/translate/languages", owner)).body.languages.length, 16);
   const spoken = await app.request("http://localhost:3000/api/ai/transcribe?language=hi", {
     method: "POST",
     headers: { Cookie: owner },
@@ -195,6 +235,171 @@ test("AI routes return model output and limit each user", async () => {
     Array.from({ length: 25 }, async () => (await call("/ai/generate", friend, "POST", { prompt: "Hi" })).status),
   );
   assert.equal(statuses.filter((status) => status === 429).length, 5);
+});
+
+/** Plays the part of Google and Microsoft: takes a sign-in address through to our callback. */
+async function comeBackFrom(provider: "google" | "microsoft", start: Awaited<ReturnType<typeof call>>, cookie: string, claims: object) {
+  assert.equal(start.status, 200);
+  const url = new URL(start.body.url);
+  assert.equal(url.searchParams.get("redirect_uri"), `http://localhost:3000/api/auth/callback/${provider}`);
+
+  const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const now = Math.floor(Date.now() / 1000);
+  const issuer = provider === "google" ? { iss: "https://accounts.google.com" } : { iss: "https://login.microsoftonline.com/some-tenant/v2.0", tid: "some-tenant" };
+  const unsigned = `${encode({ alg: "RS256", kid: "k1" })}.${encode({
+    ...issuer, aud: `${provider}-id`, iat: now, exp: now + 600, nonce: url.searchParams.get("nonce") ?? undefined, ...claims,
+  })}`;
+  const idToken = `${unsigned}.${sign("sha256", Buffer.from(unsigned), privateKey).toString("base64url")}`;
+
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const address = String(input instanceof Request ? input.url : input);
+    if (/token$/.test(address)) return Response.json({ access_token: "a", id_token: idToken, token_type: "Bearer", expires_in: 600 });
+    if (/certs$|keys$/.test(address)) return Response.json({ keys: [{ ...publicKey.export({ format: "jwk" }), kid: "k1", alg: "RS256" }] });
+    throw new Error(`Unexpected request to ${address}`);
+  }) as typeof fetch;
+  try {
+    const cookies = [cookie, ...start.headers.getSetCookie().map((c) => c.split(";")[0])].filter(Boolean).join("; ");
+    const response = await app.request(
+      `http://localhost:3000/api/auth/callback/${provider}?code=c&state=${encodeURIComponent(url.searchParams.get("state")!)}`,
+      { headers: { Cookie: cookies } },
+    );
+    assert.equal(response.status, 302);
+    return {
+      location: response.headers.get("location")!,
+      cookie: response.headers.getSetCookie().map((c) => c.split(";")[0]).join("; "),
+    };
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+}
+
+test("Google and Microsoft sign-in create accounts but never take over an existing one", async () => {
+  assert.deepEqual((await call("/sign-in-providers")).body, { google: true, microsoft: true, email: true });
+  const paths = { callbackURL: "/", errorCallbackURL: "/signin" };
+  const signIn = (provider: string) => call("/auth/sign-in/social", "", "POST", { provider, ...paths });
+  const me = async (cookie: string) => (await call("/auth/get-session", cookie)).body?.user;
+
+  for (const provider of ["google", "microsoft"] as const) {
+    const claims = { sub: `new-${run}`, oid: `new-${run}`, name: "New", email: email(`new-${provider}`), email_verified: true };
+    const first = await comeBackFrom(provider, await signIn(provider), "", claims);
+    assert.equal(first.location, "/");
+    const again = await comeBackFrom(provider, await signIn(provider), "", claims);
+    assert.equal((await me(first.cookie)).email, claims.email);
+    assert.equal((await me(again.cookie)).id, (await me(first.cookie)).id);
+
+    // The same email as a password account: refused until its owner connects it.
+    const same = { sub: `owner-${run}`, oid: `owner-${run}`, name: "Owner", email: email("owner"), email_verified: provider === "google" };
+    const refused = await comeBackFrom(provider, await signIn(provider), "", same);
+    assert.match(refused.location, /error=account_not_linked/);
+    assert.equal(await me(refused.cookie), undefined);
+
+    const link = () => call("/auth/link-social", owner, "POST", { provider, ...paths });
+    const other = await comeBackFrom(provider, await link(), owner, { ...same, sub: "x", oid: "x", email: email("someone-else") });
+    assert.match(other.location, /error=/);
+    const linked = await comeBackFrom(provider, await link(), owner, same);
+    assert.equal(linked.location, "/");
+    const joined = await comeBackFrom(provider, await signIn(provider), "", same);
+    assert.equal((await me(joined.cookie)).id, (await me(owner)).id);
+  }
+});
+
+/** What an authenticator app shows now, from the address in the QR code (RFC 6238). */
+function authenticatorCode(address: string) {
+  const bits = Array.from(new URL(address).searchParams.get("secret")!, (letter) =>
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(letter).toString(2).padStart(5, "0"),
+  ).join("");
+  const key = Buffer.from((bits.match(/.{8}/g) ?? []).map((byte) => parseInt(byte, 2)));
+  const step = Buffer.alloc(8);
+  step.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
+  const hash = createHmac("sha1", key).update(step).digest();
+  return String((hash.readUInt32BE(hash[19]! & 15) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+}
+
+test("two-factor login asks for a code after the password", async () => {
+  const password = "correct horse battery";
+  const cookies = (headers: Headers) => headers.getSetCookie().filter((c) => !/max-age=0/i.test(c)).map((c) => c.split(";")[0]).join("; ");
+  const signIn = (cookie = "") => call("/auth/sign-in/email", cookie, "POST", { email: email("careful"), password });
+  let session = await signUp("careful");
+
+  assert.notEqual((await call("/auth/two-factor/enable", session, "POST", { password: "wrong" })).status, 200);
+  const { body: setup } = await call("/auth/two-factor/enable", session, "POST", { password });
+  assert.match(setup.totpURI, /^otpauth:\/\/totp\/BharatDocs/);
+  // Not on until the app has shown a correct code, so nobody locks themselves out half way.
+  assert.equal((await signIn()).body.twoFactorRedirect, undefined);
+  const turnedOn = await call("/auth/two-factor/verify-totp", session, "POST", { code: authenticatorCode(setup.totpURI) });
+  assert.equal(turnedOn.status, 200);
+  session = cookies(turnedOn.headers);
+  assert.equal((await call("/auth/get-session", session)).body.user.twoFactorEnabled, true);
+
+  const half = await signIn();
+  assert.equal(half.body.twoFactorRedirect, true);
+  assert.equal((await call("/documents", cookies(half.headers))).status, 401);
+  const wrong = authenticatorCode(setup.totpURI) === "000000" ? "111111" : "000000";
+  assert.equal((await call("/auth/two-factor/verify-totp", cookies(half.headers), "POST", { code: wrong })).status, 401);
+  const done = await call("/auth/two-factor/verify-totp", cookies(half.headers), "POST", { code: authenticatorCode(setup.totpURI), trustDevice: true });
+  assert.equal((await call("/documents", cookies(done.headers))).status, 200);
+  assert.equal((await signIn(cookies(done.headers))).body.twoFactorRedirect, undefined, "a trusted device is not asked again");
+
+  const useBackupCode = async () => call("/auth/two-factor/verify-backup-code", cookies((await signIn()).headers), "POST", { code: setup.backupCodes[0] });
+  assert.equal((await useBackupCode()).status, 200);
+  assert.notEqual((await useBackupCode()).status, 200, "a backup code works once");
+
+  assert.notEqual((await call("/auth/two-factor/disable", session, "POST", { password: "wrong" })).status, 200);
+  assert.equal((await call("/auth/two-factor/disable", session, "POST", { password })).status, 200);
+  assert.equal((await signIn()).body.twoFactorRedirect, undefined);
+});
+
+const emailsTo = (name: string) => emails.filter((message) => message.includes(`To: ${email(name)}`));
+
+test("each finished sign-in sends one email, without text the visitor chose", async () => {
+  // The two-factor test above finished 5 sign-ins of its own. Half-finished ones and turning it on send nothing.
+  await eventually(() => emailsTo("careful").length >= 5, "the emails did not arrive");
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  assert.equal(emailsTo("careful").length, 5);
+
+  await signUp("notified");
+  await app.request("http://localhost:3000/api/auth/sign-in/email", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: "http://localhost:3000", "X-Forwarded-For": "203.0.113.7", "User-Agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/140 visit evil.example" },
+    body: JSON.stringify({ email: email("notified"), password: "correct horse battery" }),
+  });
+  await eventually(() => emailsTo("notified").length === 1, "no email");
+  assert.match(emailsTo("notified")[0]!, /Chrome on Windows[^]*203\.0\.113\.7/);
+  assert.doesNotMatch(emailsTo("notified")[0]!, /evil/);
+});
+
+test("a forgotten password can be replaced once, which signs out every device", async () => {
+  const session = await signUp("forgetful");
+  assert.equal((await call("/auth/request-password-reset", "", "POST", { email: email("nobody"), redirectTo: "/reset-password" })).status, 200);
+  assert.equal((await call("/auth/request-password-reset", "", "POST", { email: email("forgetful"), redirectTo: "/reset-password" })).status, 200);
+  await eventually(() => emailsTo("forgetful").length === 1, "no email");
+  assert.equal(emailsTo("nobody").length, 0);
+  const link = emailsTo("forgetful")[0]!.match(/http:\S+\/api\/auth\/reset-password\/\S+/)![0];
+  const location = (await app.request(link)).headers.get("location")!;
+  const token = new URL(location, "http://localhost:3000").searchParams.get("token");
+  const reset = () => call("/auth/reset-password", "", "POST", { token, newPassword: "a brand new password" });
+  assert.equal((await reset()).status, 200);
+  assert.equal((await reset()).status, 400);
+  assert.equal((await call("/documents", session)).status, 401);
+  assert.equal((await call("/auth/sign-in/email", "", "POST", { email: email("forgetful"), password: "a brand new password" })).status, 200);
+});
+
+test("spelling takes only plain words", async () => {
+  assert.equal((await call("/spelling/check", "", "POST", { language: "en", words: ["a"] })).status, 401);
+  for (const word of ["*add", "two words", "a\nb", "^x", ""]) {
+    assert.equal((await call("/spelling/check", owner, "POST", { language: "en", words: [word] })).status, 400, word);
+  }
+  assert.equal((await call("/spelling/check", owner, "POST", { language: "../en", words: ["word"] })).status, 404);
+});
+
+test("proofreading keeps only mistakes that are really in the text", async () => {
+  aiAnswer = JSON.stringify({ mistakes: [{ wrong: "goed", right: "went", why: "past tense" }, { wrong: "invented", right: "x", why: "" }, { wrong: "I", right: "I", why: "" }] });
+  const { body } = await call("/ai/proofread", stranger, "POST", { text: "I goed home", language: "English" });
+  assert.deepEqual(body.mistakes, [{ wrong: "goed", right: "went", why: "past tense" }]);
+  aiAnswer = "not JSON";
+  assert.equal((await call("/ai/proofread", stranger, "POST", { text: "I goed home", language: "English" })).status, 502);
 });
 
 test("deleting a document removes it for everyone", async () => {

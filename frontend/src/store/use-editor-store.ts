@@ -3,55 +3,42 @@ import { type Editor } from "@tiptap/react";
 
 interface EditorStore {
   editor: Editor | null;
-
-  // Preview
   isPresentationMode: boolean;
-  togglePresentationMode: () => void;
-
-  // Zoom
   zoom: number;
-  setZoom: (zoom: number) => void;
-
-  // Orientation
-  isLandscape: boolean;
-  toggleOrientation: () => void;
-  setOrientation: (isLandscape: boolean) => void;
-
-  // AI Sidebar
   isAiSidebarOpen: boolean;
-  toggleAiSidebar: () => void;
+  isGrammarOpen: boolean;
+  isNavigationOpen: boolean;
+  isSpellingOn: boolean;
+  /** The find panel, with or without its replace row. */
+  findPanel: "find" | "replace" | null;
 
   setEditor: (editor: Editor | null) => void;
+  togglePresentationMode: () => void;
+  setZoom: (zoom: number) => void;
+  toggleAiSidebar: () => void;
+  toggleGrammar: () => void;
+  toggleNavigation: () => void;
+  toggleSpelling: () => void;
+  setFindPanel: (findPanel: EditorStore["findPanel"]) => void;
 }
 
 export const useEditorStore = create<EditorStore>((set) => ({
   editor: null,
-
-  // Preview
   isPresentationMode: false,
-  togglePresentationMode: () =>
-    set((state) => ({
-      isPresentationMode: !state.isPresentationMode,
-    })),
-
-  // Zoom
   zoom: 100,
-  setZoom: (zoom) => set({ zoom }),
-
-  // Orientation
-  isLandscape: false,
-  toggleOrientation: () =>
-    set((state) => ({
-      isLandscape: !state.isLandscape,
-    })),
-
-  // AI Sidebar
   isAiSidebarOpen: false,
-  toggleAiSidebar: () =>
-    set((state) => ({
-      isAiSidebarOpen: !state.isAiSidebarOpen,
-    })),
+  isGrammarOpen: false,
+  isNavigationOpen: false,
+  isSpellingOn: true,
+  findPanel: null,
 
-  setOrientation: (isLandscape) => set({ isLandscape }),
   setEditor: (editor) => set({ editor }),
+  togglePresentationMode: () => set((state) => ({ isPresentationMode: !state.isPresentationMode })),
+  setZoom: (zoom) => set({ zoom: Math.min(200, Math.max(50, Math.round(zoom))) }),
+  // The two panels share the space on the right.
+  toggleAiSidebar: () => set((state) => ({ isAiSidebarOpen: !state.isAiSidebarOpen, isGrammarOpen: false })),
+  toggleGrammar: () => set((state) => ({ isGrammarOpen: !state.isGrammarOpen, isAiSidebarOpen: false })),
+  toggleNavigation: () => set((state) => ({ isNavigationOpen: !state.isNavigationOpen })),
+  toggleSpelling: () => set((state) => ({ isSpellingOn: !state.isSpellingOn })),
+  setFindPanel: (findPanel) => set({ findPanel }),
 }));

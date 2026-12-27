@@ -1,0 +1,5 @@
+bhashantar==0.1.1
+ctranslate2==4.9.5
+regex==2026.12.28
+sacremoses==0.1.1
+sentencepiece==0.2.3

@@ -9,6 +9,9 @@ export default {
   ],
   theme: {
   	extend: {
+  		fontFamily: {
+  			display: ['"Yatra One"', '"Noto Sans Devanagari"', '"Noto Sans Bengali"', '"Noto Sans Gujarati"', '"Noto Sans Gurmukhi"', '"Noto Sans Kannada"', '"Noto Sans Malayalam"', '"Noto Sans Oriya"', '"Noto Sans Sinhala"', '"Noto Sans Tamil"', '"Noto Sans Telugu"', '"Noto Sans Arabic"', 'serif']
+  		},
   		colors: {
   			background: 'hsl(var(--background))',
   			foreground: 'hsl(var(--foreground))',
@@ -67,6 +70,11 @@ export default {
   			sm: 'calc(var(--radius) - 4px)'
   		},
   		keyframes: {
+  			caret: {
+  				'50%': {
+  					opacity: '0'
+  				}
+  			},
   			'accordion-down': {
   				from: {
   					height: '0'

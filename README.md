@@ -1,109 +1,61 @@
 # BharatDocs
-Ms Doc but for India, reimagined for Indian students, faculty, and organizations.
+**A word processor for Indian languages, in your web browser.** Write in your own script, work together live, and use the whole app in your own language.
 
-![BharatDocs preview](image.png)
+Website: **[www.bharatdocs.org](https://www.bharatdocs.org)** (opening soon)
 
-![Next.js](https://img.shields.io/badge/Next.js-15-black)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Database-336791)
-![Hono](https://img.shields.io/badge/Hono-API-orange)
-![Tailwind](https://img.shields.io/badge/Tailwind-CSS-38bdf8)
+![A Hindi document with a table of five Indian scripts, open in the BharatDocs editor](docs/images/editor.png)
 
-## Overview
-BharatDocs is a web-based word processor designed for Indian languages, accents, and academic workflows. It prioritizes multilingual authoring, translation, and low-data performance while keeping a modern, cloud-first experience.
+## What It Is
+Most word processors are made for English first. BharatDocs starts with India: its scripts, its languages, and people who type on an English keyboard. There is nothing to install. Open the website, create an account and start writing.
 
-### Why BharatDocs
-- Built for Indian linguistic diversity and academic writing styles
-- Voice typing tuned for Indian accents
-- Real-time translation across Indian languages and English
-- AI-assisted academic workflows and summarization
-- Fast and reliable even in low-bandwidth environments
+It is made for students, teachers, offices, and anyone who writes in more than one language.
 
-## Core Features
-| Category | Highlights |
+## What You Can Do
+- **Type in English letters, write in your script.** `namaste` becomes नमस्ते as you type.
+- **Translate from English into 14 Indian languages,** sentence by sentence while you type, or a whole document at once. Headings, tables and pictures stay in place.
+- **Write together.** Share a document by email and see each other's changes and cursors live.
+- **Use familiar tools.** A ribbon with styles, tables, pictures, charts, footnotes, find and replace, page layout and earlier versions.
+- **Check your spelling** in 12 languages.
+- **Ask AI** to write, rewrite or summarize, and to check grammar.
+- **Speak instead of typing,** and have your text read aloud.
+- **Start from a template:** resume, letter, project proposal or meeting notes.
+- **Take your work with you** as a PDF, web page or plain text.
+- **Keep your account safe** with two-factor login.
+
+## In Your Language
+The language menu changes the whole app, not only the document: English, Hindi, Bengali, Marathi, Telugu, Tamil, Gujarati, Urdu (right to left), Kannada, Odia, Malayalam, Punjabi, Assamese, Nepali, Sanskrit and Sinhala.
+
+![The document overview in Tamil, in dark mode](docs/images/dashboard-tamil-dark.png)
+
+Native speakers have not checked the screen texts yet, so corrections are welcome. They are in [`frontend/src/translations/`](frontend/src/translations), one file per language.
+
+## More Pictures
+| Login | Your documents |
 | --- | --- |
-| 🗣️ Language + Accent Support | Hindi, Marathi, Tamil, Telugu, Bengali, and more, with script handling for Indic languages |
-| 🌐 Live Translation | Real-time translation between Indian languages and English |
-| ✍️ Smart Writing | Grammar suggestions, sentence improvement, and style correction for academic tone |
-| 🧠 AI Summary | Auto-summaries and key-point extraction for quick revision |
-| ☁️ Cloud Sync | Web-based access with continuous sync and no installs |
-
-## Key Objectives
-- Provide a word processor tailored to Indian linguistic diversity
-- Support multilingual writing and translation workflows
-- Enable efficient document creation on low bandwidth
-- Assist students and faculty with smart academic tools
-- Offer a cloud-synced, accessible web solution
+| ![Login page with a greeting in an Indian arch](docs/images/login.png) | ![Document overview with templates](docs/images/dashboard.png) |
 
 ## Built With
-Every service is open source and runs on your own machine or server.
+BharatDocs is built with open-source tools and runs on its own server. Documents are kept in its own database, and the AI models run on the server too, not at an outside AI company.
 
-| Part | Tool |
-| --- | --- |
-| Web app | Next.js, Tailwind CSS, TipTap |
-| API | Hono (Node.js) |
-| Database | PostgreSQL with Drizzle |
-| Login | Better Auth (email and password) |
-| Live editing | Hocuspocus and Yjs |
-| Writing help and translation (optional) | Ollama |
-| Voice typing (optional) | whisper.cpp |
-| Typing in Indian scripts, charts, reading aloud, fonts | Run in the browser, no outside service |
+| Part | Tool | Why |
+| --- | --- | --- |
+| Web pages | Next.js, React, TypeScript | Fast first load, and one language for the whole project |
+| Look | Tailwind CSS, shadcn/ui (Radix), Lucide icons | Menus and dialogs that work with keyboard and screen readers |
+| Editor | TipTap (ProseMirror) | Rich text, tables and pictures, and easy to extend with our own tools |
+| Working together live | Yjs, Hocuspocus | People can type at the same time without overwriting each other |
+| API | Hono on Node.js | Small and quick |
+| Database | PostgreSQL, Drizzle | Reliable storage; Drizzle also applies database changes on start |
+| Login | Better Auth | Passwords, two-factor codes, Google and Microsoft, all kept in our own database |
+| Emails | Nodemailer | Works with any mail server |
+| Typing in Indian scripts | Sanscript | Turns `namaste` into नमस्ते in the browser. It changes letters, not meaning |
+| Spelling | Hunspell, LibreOffice dictionaries | 12 languages, checked on the server |
+| Fonts | Noto, Tiro and others, from Fontsource | Every Indian script looks right, with no call to an outside font service |
+| Translation | IndicTrans2 by AI4Bharat, with bhashantar and CTranslate2 (Python) | A small model made for Indian languages; needs no graphics card |
+| Writing help, grammar | Ollama | Runs an open AI model on our own server |
+| Voice typing | whisper.cpp | Speech to text without an outside service |
+| Web server | nginx | The one public entry point |
+| Running it | Docker Compose | One command starts everything |
+| Checks and updates | GitHub Actions | Tests every change and builds the images |
 
-## Project Structure
-```text
-Bharatdocs/
-├─ frontend/     Next.js web app
-├─ backend/      API, login, live editing and database schema
-│  ├─ src/
-│  ├─ drizzle/   Database migrations, applied automatically on start
-│  └─ test/
-└─ deployment/   Dockerfiles, docker-compose.yml and settings template
-```
-
-## Run Everything with Docker
-```bash
-cp deployment/.env.example deployment/.env   # fill in AUTH_SECRET and POSTGRES_PASSWORD
-docker compose -f deployment/docker-compose.yml up --build
-```
-
-Open [http://localhost:3000](http://localhost:3000) and create an account.
-
-### Optional AI features
-Uncomment the AI lines in `deployment/.env`, then:
-
-```bash
-docker compose -f deployment/docker-compose.yml --profile ai up --build -d
-docker compose -f deployment/docker-compose.yml exec ollama ollama pull gemma4:e4b
-```
-
-The models are several gigabytes, and a GPU is strongly recommended. Everything else works without them.
-
-## Local Development
-Requires Node.js 22.12 or newer and a PostgreSQL database.
-
-```bash
-npm run setup                          # installs backend and frontend packages
-cp backend/.env.example backend/.env   # fill in DATABASE_URL and AUTH_SECRET
-npm run dev:backend                    # terminal 1
-npm run dev:frontend                   # terminal 2: http://localhost:3000
-```
-
-To run only the database in Docker, use `docker compose -f deployment/docker-compose.yml up postgres`.
-Its user and database are both `bharatdocs`, with the password from `deployment/.env`.
-
-After changing `backend/src/db/schema.ts`, run `npm run db:generate --prefix backend`.
-
-The backend tests need an empty, throwaway database:
-
-```bash
-TEST_DATABASE_URL=postgres://user:password@localhost:5432/test npm test --prefix backend
-```
-
-## Before Going Public
-- Email addresses are not verified yet, so someone can register with an address they do not own.
-- There is no "forgot password" yet. Both need an email (SMTP) server.
-- Serve the app over `https://` and live editing over `wss://`.
-
-## Learn More
-- [Next.js Documentation](https://nextjs.org/docs)
-- [Learn Next.js](https://nextjs.org/learn)
-- [Next.js GitHub Repository](https://github.com/vercel/next.js)
+## For Developers
+The code is in `frontend/` (web app), `backend/` (API, login and live editing), `translator/` (translation) and `deployment/` (server setup). To run your own copy, see the [setup guide](deployment/README.md).

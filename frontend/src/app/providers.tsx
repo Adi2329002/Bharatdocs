@@ -3,10 +3,13 @@
 import { type ReactNode, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "next-themes";
+import { AskDialog } from "@/components/ask-dialog";
 import { Toaster } from "@/components/ui/sonner";
 import { ApiError } from "@/lib/api";
+import { LanguageProvider } from "@/lib/i18n";
+import type { LanguageState } from "@/store/use-language-store";
 
-export function Providers({ children }: { children: ReactNode }) {
+export function Providers({ language, children }: { language: LanguageState; children: ReactNode }) {
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -20,9 +23,12 @@ export function Providers({ children }: { children: ReactNode }) {
   );
 
   return (
-    <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} storageKey="bharatdocs-theme">
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-      <Toaster position="bottom-left" />
-    </ThemeProvider>
+    <LanguageProvider first={language}>
+      <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} storageKey="bharatdocs-theme">
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+        <AskDialog />
+        <Toaster position="bottom-left" />
+      </ThemeProvider>
+    </LanguageProvider>
   );
 }

@@ -3,9 +3,9 @@
 import { useEditor, EditorContent } from "@tiptap/react"
 import StarterKit from "@tiptap/starter-kit"
 import { useEditorStore } from "@/store/use-editor-store"
-import { IndicTransliteration } from "@/extensions/indic-transliteration"
+import { IndicTyping } from "@/extensions/indic-typing"
 import FontFamily from "@tiptap/extension-font-family"
-import { TextStyle } from "@tiptap/extension-text-style"
+import { FontSize, TextStyle } from "@tiptap/extension-text-style"
 import Underline from "@tiptap/extension-underline"
 import Color from "@tiptap/extension-color"
 import TextAlign from "@tiptap/extension-text-align"
@@ -24,40 +24,15 @@ import Placeholder from "@tiptap/extension-placeholder"
 import Collaboration from "@tiptap/extension-collaboration"
 import CollaborationCaret from "@tiptap/extension-collaboration-caret"
 import type { User } from "@/lib/api"
+import { DocumentFormat, Footnote, PageBreak, TableOfContents } from "@/extensions/document-format"
+import { Search } from "@/extensions/search"
+import { Spelling } from "@/extensions/spelling"
+import { editFootnote } from "./footnotes"
 import { useRoom } from "./room"
+import { t, useLanguage } from "@/lib/i18n"
+import { useEffect } from "react"
 import { Extension } from "@tiptap/core"
 import CharacterCount from '@tiptap/extension-character-count'
-// --- CUSTOM FONT SIZE EXTENSION ---
-const FontSize = Extension.create({
-  name: 'fontSize',
-  addOptions() {
-    return {
-      types: ['textStyle'],
-    }
-  },
-  addGlobalAttributes() {
-    return [
-      {
-        types: this.options.types,
-        attributes: {
-          fontSize: {
-            default: null,
-            parseHTML: element => element.style.fontSize?.replace(/['"]+/g, ''),
-            renderHTML: attributes => {
-              if (!attributes.fontSize) {
-                return {}
-              }
-              return {
-                style: `font-size: ${attributes.fontSize}`,
-              }
-            },
-          },
-        },
-      },
-    ]
-  },
-})
-
 // --- CUSTOM BACKSPACE TABLE DELETION ---
 // This listens for Backspace. If you are at the very start of the first cell, it deletes the table.
 const TableDeleteHelper = Extension.create({
@@ -116,23 +91,29 @@ const cursorColor = (id: string) => {
 };
 
 export const Editor = ({ user, initialContent }: EditorProps) => {
-  const { setEditor } = useEditorStore()
+  const setEditor = useEditorStore((state) => state.setEditor)
   const room = useRoom()
 
   const editor = useEditor({
     onCreate({ editor }) {
       setEditor(editor)
       if (initialContent && room.document.getXmlFragment("default").length === 0) {
-        editor.commands.setContent(JSON.parse(initialContent))
+        const content = JSON.parse(initialContent)
+        editor.commands.setContent(content)
+        // A copied document also brings its page settings.
+        if (content.page) for (const [name, value] of Object.entries(content.page)) room.document.getMap("page").set(name, value)
       }
     },
     onDestroy() {
       setEditor(null)
     },
-    onUpdate({ editor }) {
-      setEditor(editor)
-    },
     editorProps: {
+      handleClickOn(_view, _pos, node, nodePos) {
+        const { editor } = useEditorStore.getState()
+        if (node.type.name !== "footnote" || !editor) return false
+        void editFootnote(editor, nodePos)
+        return true
+      },
       attributes: {
         class: "focus:outline-none w-full h-full text-foreground prose prose-sm max-w-none",
       },
@@ -154,13 +135,19 @@ export const Editor = ({ user, initialContent }: EditorProps) => {
       FontFamily,
       FontSize,
       TableDeleteHelper,
+      DocumentFormat,
+      PageBreak,
+      TableOfContents,
+      Footnote,
+      Search,
+      Spelling,
       Underline,
       Color,
       Highlight.configure({ multicolor: true }),
       TextAlign.configure({ types: ["heading", "paragraph"] }),
       TaskList,
       TaskItem.configure({ nested: true }),
-      IndicTransliteration,
+      IndicTyping,
       Table.configure({ resizable: true }),
       TableRow,
       TableHeader,
@@ -168,17 +155,21 @@ export const Editor = ({ user, initialContent }: EditorProps) => {
       Image.configure({ inline: true, allowBase64: true }),
       Link.configure({
         openOnClick: false,
-        HTMLAttributes: { class: "text-blue-600 underline cursor-pointer" },
+        HTMLAttributes: { class: "text-primary underline cursor-pointer" },
       }),
       Subscript,
       Superscript,
       Placeholder.configure({
-        placeholder: "यहाँ टाइप करें... Start typing here...",
+        placeholder: () => t("यहाँ टाइप करें... Start typing here..."),
       }),
       CharacterCount
     ],
     immediatelyRender: false,
   })
+
+  // Draws the hint in an empty document again.
+  const { messages } = useLanguage()
+  useEffect(() => { if (editor && !editor.isDestroyed) editor.view.dispatch(editor.state.tr) }, [editor, messages])
 
   return (
     <div className="w-full h-full">

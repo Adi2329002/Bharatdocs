@@ -1,11 +1,12 @@
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { auth } from "./auth.js";
+import { auth, signInProviders } from "./auth.js";
 import { db } from "./db/index.js";
 import { HttpError, type AppEnv } from "./http.js";
 import { aiRoutes } from "./routes/ai.js";
 import { documentRoutes } from "./routes/documents.js";
+import { spellingRoutes } from "./routes/spelling.js";
 
 export const app = new Hono<AppEnv>();
 
@@ -20,6 +21,8 @@ app.get("/api/health", async (c) => {
   return c.json({ ok: true });
 });
 
+app.get("/api/sign-in-providers", (c) => c.json(signInProviders));
+
 app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
 
 // Everything registered below needs a signed-in user.
@@ -33,3 +36,4 @@ app.use("/api/*", bodyLimit({ maxSize: 25 * 1024 * 1024 }));
 
 app.route("/api/documents", documentRoutes);
 app.route("/api/ai", aiRoutes);
+app.route("/api/spelling", spellingRoutes);

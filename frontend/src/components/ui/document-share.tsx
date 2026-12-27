@@ -7,9 +7,11 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { api, errorMessage } from "@/lib/api";
+import { t as translateNow, useT } from "@/lib/i18n";
 import { toast } from "sonner";
 
 export const DocumentShare = ({ documentId }: { documentId: string }) => {
+  const t = useT();
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -18,7 +20,7 @@ export const DocumentShare = ({ documentId }: { documentId: string }) => {
     setLoading(true);
     try {
       await api.documents.invite(documentId, email);
-      toast.success("Collaborator added!");
+      toast.success(translateNow("Collaborator added!"));
       setEmail("");
     } catch (error) {
       toast.error(errorMessage(error));
@@ -30,19 +32,20 @@ export const DocumentShare = ({ documentId }: { documentId: string }) => {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="h-8 gap-2 rounded-full border-blue-200 hover:bg-blue-50 dark:border-neutral-700">
-          <UserPlus className="size-4 text-blue-600" />
-          <span className="text-xs font-medium">Add</span>
+        <Button size="sm" aria-label={t("Share")} className="h-8 gap-2 max-sm:px-2.5">
+          <UserPlus className="size-4" />
+          <span className="max-sm:hidden">{t("Share")}</span>
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Share document</DialogTitle>
+          <DialogTitle>{t("Share document")}</DialogTitle>
         </DialogHeader>
         <div className="flex flex-col gap-4 py-4">
-          <p className="text-sm text-muted-foreground">Enter the email of the BharatDocs account you want to share with. They will be able to edit.</p>
+          <p className="text-sm text-muted-foreground">{t("Enter the email of the BharatDocs account you want to share with. They will be able to edit.")}</p>
           <Input 
               type="email"
+              aria-label={t("Email")}
               placeholder="name@example.com" 
               value={email} 
               onChange={(e) => setEmail(e.target.value)} 
@@ -50,7 +53,7 @@ export const DocumentShare = ({ documentId }: { documentId: string }) => {
         </div>
         <DialogFooter>
           <Button onClick={handleInvite} disabled={loading}>
-            {loading ? "Inviting..." : "Invite"}
+            {t(loading ? "Inviting..." : "Invite")}
           </Button>
         </DialogFooter>
       </DialogContent>
