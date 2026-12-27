@@ -3,7 +3,9 @@ Ms Doc but for India, reimagined for Indian students, faculty, and organizations
 
 ![BharatDocs preview](image.png)
 
-![Next.js](https://img.shields.io/badge/Next.js-14-black)
+![Next.js](https://img.shields.io/badge/Next.js-15-black)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Database-336791)
+![Hono](https://img.shields.io/badge/Hono-API-orange)
 ![Tailwind](https://img.shields.io/badge/Tailwind-CSS-38bdf8)
 
 ## Overview
@@ -32,108 +34,74 @@ BharatDocs is a web-based word processor designed for Indian languages, accents,
 - Assist students and faculty with smart academic tools
 - Offer a cloud-synced, accessible web solution
 
-## Getting Started
-### Local Development
-```bash
-npm install
-npm run dev
-```
+## Built With
+Every service is open source and runs on your own machine or server.
 
-Open [http://localhost:3000](http://localhost:3000).
-
-### Docker (Quick Start)
-```bash
-docker build -t indian-word-processor .
-docker run -d -p 3000:3000 --name my-word-app indian-word-processor
-```
-
-<details>
-<summary>Docker Installation Guide (macOS & Windows)</summary>
-
-#### What is included
-- Docker Engine
-- Docker CLI
-- Docker Compose
-
-#### macOS setup
-1. Download Docker Desktop: https://www.docker.com/products/docker-desktop/
-2. Install Docker Desktop and start it.
-3. Verify:
-
-```bash
-docker --version
-docker compose version
-```
-
-#### Windows setup (Windows 10/11)
-1. Enable WSL2:
-
-```powershell
-wsl --install
-```
-
-2. Install Docker Desktop and enable WSL2 backend.
-3. Verify:
-
-```bash
-docker --version
-docker compose version
-```
-
-#### Common Docker commands
-```bash
-docker info
-docker pull nginx
-docker run -d -p 8080:80 nginx
-docker ps
-docker ps -a
-docker stop <container_id>
-docker rm <container_id>
-```
-
-#### Docker Compose test
-```yaml
-services:
-  web:
-    image: nginx
-    ports:
-      - "8080:80"
-```
-
-```bash
-docker compose up -d
-docker compose down
-```
-</details>
+| Part | Tool |
+| --- | --- |
+| Web app | Next.js, Tailwind CSS, TipTap |
+| API | Hono (Node.js) |
+| Database | PostgreSQL with Drizzle |
+| Login | Better Auth (email and password) |
+| Live editing | Hocuspocus and Yjs |
+| Writing help and translation (optional) | Ollama |
+| Voice typing (optional) | whisper.cpp |
+| Typing in Indian scripts, charts, reading aloud, fonts | Run in the browser, no outside service |
 
 ## Project Structure
-```bash
-Indian_Word_Processor/
-│  ├─ _generated/
-│  ├─ auth.config.ts
-│  ├─ documents.ts
-│  ├─ schema.ts
-│  └─ tsconfig.json
-├─ src/
-│  ├─ app/
-│  │  ├─ (auth)/
-│  │  ├─ documents/
-│  │  ├─ fonts/
-│  │  ├─ globals.css
-│  │  ├─ layout.tsx
-│  │  └─ page.tsx
-│  ├─ components/
-│  ├─ extensions/
-│  ├─ hooks/
-│  ├─ lib/
-│  └─ store/
-├─ docker-compose.yml
-├─ Dockerfile
-├─ next.config.ts
-├─ package.json
-├─ tailwind.config.ts
-└─ tsconfig.json
+```text
+Bharatdocs/
+├─ frontend/     Next.js web app
+├─ backend/      API, login, live editing and database schema
+│  ├─ src/
+│  ├─ drizzle/   Database migrations, applied automatically on start
+│  └─ test/
+└─ deployment/   Dockerfiles, docker-compose.yml and settings template
 ```
+
+## Run Everything with Docker
+```bash
+cp deployment/.env.example deployment/.env   # fill in AUTH_SECRET and POSTGRES_PASSWORD
+docker compose -f deployment/docker-compose.yml up --build
+```
+
+Open [http://localhost:3000](http://localhost:3000) and create an account.
+
+### Optional AI features
+Uncomment the AI lines in `deployment/.env`, then:
+
+```bash
+docker compose -f deployment/docker-compose.yml --profile ai up --build -d
+docker compose -f deployment/docker-compose.yml exec ollama ollama pull gemma4:e4b
+```
+
+The models are several gigabytes, and a GPU is strongly recommended. Everything else works without them.
+
+## Local Development
+Requires Node.js 22.12 or newer and a PostgreSQL database.
+
+```bash
+npm run setup                          # installs backend and frontend packages
+cp backend/.env.example backend/.env   # fill in DATABASE_URL and AUTH_SECRET
+npm run dev:backend                    # terminal 1
+npm run dev:frontend                   # terminal 2: http://localhost:3000
+```
+
+To run only the database in Docker, use `docker compose -f deployment/docker-compose.yml up postgres`.
+Its user and database are both `bharatdocs`, with the password from `deployment/.env`.
+
+After changing `backend/src/db/schema.ts`, run `npm run db:generate --prefix backend`.
+
+The backend tests need an empty, throwaway database:
+
+```bash
+TEST_DATABASE_URL=postgres://user:password@localhost:5432/test npm test --prefix backend
+```
+
+## Before Going Public
+- Email addresses are not verified yet, so someone can register with an address they do not own.
+- There is no "forgot password" yet. Both need an email (SMTP) server.
+- Serve the app over `https://` and live editing over `wss://`.
 
 ## Learn More
 - [Next.js Documentation](https://nextjs.org/docs)
