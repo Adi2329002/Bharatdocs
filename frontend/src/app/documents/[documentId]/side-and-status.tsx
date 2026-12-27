@@ -16,7 +16,7 @@ export function NavigationPane({ editor }: { editor: Editor }) {
     <nav aria-label={t("Headings")} className="absolute inset-y-0 start-0 z-20 flex w-64 shrink-0 flex-col border-e border-border bg-card sm:static">
       <div className="flex items-center justify-between py-2 ps-4 pe-2">
         <h2 className="text-sm font-semibold">{t("Navigation")}</h2>
-        <button type="button" aria-label={t("Close navigation")} onClick={toggleNavigation} className="flex size-7 items-center justify-center rounded hover:bg-muted"><XIcon className="size-4" /></button>
+        <button type="button" aria-label={t("Close navigation")} onClick={toggleNavigation} className="flex size-7 items-center justify-center rounded hover:bg-muted max-sm:size-10"><XIcon className="size-4" /></button>
       </div>
       <div className="flex-1 overflow-y-auto px-2 pb-4">
         {headings.map((heading, i) => (
@@ -54,12 +54,12 @@ export function StatusBar({ editor }: { editor: Editor }) {
       };
     },
   });
-  const button = "flex size-6 items-center justify-center rounded hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  const button = "flex size-6 max-sm:size-9 items-center justify-center rounded hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
   return (
-    <footer className="flex h-8 shrink-0 items-center gap-4 border-t border-border bg-card px-3 text-xs text-muted-foreground print:hidden sm:px-4">
+    <footer className="flex h-8 shrink-0 items-center gap-4 max-sm:h-10 border-t border-border bg-card px-3 text-xs text-muted-foreground print:hidden sm:px-4">
       <span className="whitespace-nowrap">{selected !== null ? t("{selected} of {n} words", { selected, n: words }) : t(words === 1 ? "{n} word" : "{n} words", { n: words })}</span>
       <span className="whitespace-nowrap max-sm:hidden">{t("{n} characters", { n: characters })}</span>
-      <LanguageSelect className="h-6 border-transparent" />
+      <LanguageSelect className="h-6 border-transparent max-sm:h-9" />
       <div className="ms-auto flex items-center gap-1">
         <button type="button" aria-label={t("Zoom out")} onClick={() => setZoom(zoom - 10)} className={button}><MinusIcon className="size-3.5" /></button>
         <input type="range" aria-label={t("Zoom")} min={50} max={200} step={10} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="w-28 accent-primary max-sm:hidden" />

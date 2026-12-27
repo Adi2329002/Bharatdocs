@@ -160,7 +160,7 @@ function useFormatPainter(editor: Editor) {
   return { isPainting: !!copied, toggle };
 }
 
-const selectClass = "h-7 rounded border border-input bg-background px-1 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring";
+const selectClass = "h-7 max-sm:h-10 rounded border border-input bg-background px-1 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring";
 
 export function HomeTab({ editor, actions }: { editor: Editor; actions: DocumentActions }) {
   const t = useT();
@@ -187,7 +187,7 @@ export function HomeTab({ editor, actions }: { editor: Editor; actions: Document
 
   return (
     <>
-      <Group label="Clipboard">
+      <Group label="Clipboard" className="max-sm:order-last">
         <Menu icon={ClipboardIcon} label="Paste" look="large">
           <MenuItem icon={ClipboardIcon} label="Paste" keys="Ctrl+V" onSelect={() => actions.paste(false)} />
           <MenuItem icon={TypeIcon} label="Paste text only" keys="Ctrl+Shift+V" onSelect={() => actions.paste(true)} />
@@ -212,7 +212,7 @@ export function HomeTab({ editor, actions }: { editor: Editor; actions: Document
                 </optgroup>
               ))}
             </select>
-            <select aria-label={t("Font size")} value={font.size} onChange={(e) => (e.target.value === "other" ? setCustomSize() : setSize(Number(e.target.value)))} className={cn(selectClass, "w-14")}>
+            <select aria-label={t("Font size")} value={font.size} onChange={(e) => (e.target.value === "other" ? setCustomSize() : setSize(Number(e.target.value)))} className={cn(selectClass, "w-14 max-sm:w-[4.25rem]")}>
               {[...new Set([...SIZES, font.size])].sort((a, b) => a - b).map((size) => <option key={size} value={size}>{size}</option>)}
               <option value="other">{t("Other...")}</option>
             </select>
@@ -226,7 +226,8 @@ export function HomeTab({ editor, actions }: { editor: Editor; actions: Document
               setParagraphs(editor, { styleName: null, indent: null, indentRight: null, lineHeight: null, spaceBefore: null, spaceAfter: null, shading: null, border: null, textAlign: null });
             }} />
           </Row>
-          <Row>
+          {/* Used most, so on phones it comes before the font. */}
+          <Row className="max-sm:order-first">
             <Tool icon={BoldIcon} label="Bold" keys="Ctrl+B" active={editor.isActive("bold")} onClick={() => run().toggleBold().run()} />
             <Tool icon={ItalicIcon} label="Italic" keys="Ctrl+I" active={editor.isActive("italic")} onClick={() => run().toggleItalic().run()} />
             <Tool icon={UnderlineIcon} label="Underline" keys="Ctrl+U" active={editor.isActive("underline")} onClick={() => run().toggleUnderline().run()} />
@@ -285,7 +286,7 @@ export function HomeTab({ editor, actions }: { editor: Editor; actions: Document
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => style.apply(editor)}
             className={cn(
-              "h-[54px] min-w-[74px] items-center justify-center overflow-hidden rounded border px-1.5 text-center text-[13px] leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "h-[54px] min-w-[74px] max-sm:h-9 items-center justify-center overflow-hidden rounded border px-1.5 text-center text-[13px] leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               i < 3 ? "flex" : "hidden min-[1400px]:flex",
               style.isActive(editor) ? "border-primary bg-primary/10" : "border-border bg-background hover:border-primary",
             )}
@@ -301,8 +302,8 @@ export function HomeTab({ editor, actions }: { editor: Editor; actions: Document
       <Group label="Language">
         <Rows>
           <Row>
-            <LanguageSelect className="w-24" />
-            <TypingSelect className="w-28" />
+            <LanguageSelect className="w-24 max-sm:h-10 max-sm:w-32" />
+            <TypingSelect className="w-28 max-sm:h-10 max-sm:w-36" />
           </Row>
           <Row>
             <Tool icon={LanguagesIcon} label="Translate" onClick={actions.translate} />

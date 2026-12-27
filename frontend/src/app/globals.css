@@ -7,6 +7,10 @@
   white-space: pre-wrap;
   word-wrap: break-word;
 }
+/* iPhones zoom into the page when a smaller field is tapped. */
+@media (max-width: 639px) {
+  input:not([type="checkbox"], [type="range"], [type="color"]), select, textarea { font-size: 16px !important; }
+}
 /* Urdu paragraphs run from the right, whatever the page around them does. */
 .tiptap :is(p, h1, h2, h3, h4, h5, h6),
 .footnotes li { unicode-bidi: plaintext; }

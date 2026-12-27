@@ -83,10 +83,10 @@ function LoadedRibbon({ details, user, page, setPage, editor }: RibbonProps & { 
           <Link href="/" title={t("My documents")} className="rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <Brand compact />
           </Link>
-          <div className="hidden items-center sm:flex">
+          <div className="flex items-center max-sm:order-1">
             <Tool icon={Undo2Icon} label="Undo" keys="Ctrl+Z" disabled={!editor.can().undo()} onClick={() => editor.chain().focus().undo().run()} />
             <Tool icon={Redo2Icon} label="Redo" keys="Ctrl+Y" disabled={!editor.can().redo()} onClick={() => editor.chain().focus().redo().run()} />
-            <Tool icon={PrinterIcon} label="Print" keys="Ctrl+P" onClick={actions.print} />
+            <span className="max-sm:hidden"><Tool icon={PrinterIcon} label="Print" keys="Ctrl+P" onClick={actions.print} /></span>
           </div>
           <Input
             id="document-title-input"
@@ -96,9 +96,10 @@ function LoadedRibbon({ details, user, page, setPage, editor }: RibbonProps & { 
             aria-label={t("Document title")}
             className="h-8 min-w-0 flex-1 border-transparent bg-transparent px-1.5 py-0 text-base font-semibold shadow-none hover:border-border focus:border-primary focus-visible:ring-0 sm:max-w-[360px] md:text-base"
           />
-          <div className="ms-auto flex shrink-0 items-center gap-1 sm:gap-2">
+          <div className="ms-auto flex shrink-0 items-center gap-1 max-sm:order-2 sm:gap-2">
             {details.role === "owner" && <DocumentShare documentId={details.id} />}
-            <ThemeToggle />
+            {/* On phones it is in the document overview, which leaves room for the title. */}
+            <span className="max-sm:hidden"><ThemeToggle /></span>
             <UserMenu user={user} />
           </div>
         </div>
@@ -121,7 +122,7 @@ function LoadedRibbon({ details, user, page, setPage, editor }: RibbonProps & { 
                   onClick={() => chooseTab(name)}
                   onDoubleClick={() => setIsCollapsed(true)}
                   className={cn(
-                    "shrink-0 whitespace-nowrap border-b-[3px] px-3 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                    "shrink-0 whitespace-nowrap border-b-[3px] px-3 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring max-sm:py-2.5",
                     isChosen && !isCollapsed ? "border-primary font-semibold text-primary" : "border-transparent hover:bg-muted",
                     (name === "Table" || name === "Picture") && "text-[hsl(var(--print-madder))] dark:text-[hsl(var(--print-marigold))]",
                   )}
@@ -131,7 +132,7 @@ function LoadedRibbon({ details, user, page, setPage, editor }: RibbonProps & { 
               );
             })}
           </div>
-          <Button size="sm" variant={isAiSidebarOpen ? "secondary" : "default"} onClick={toggleAiSidebar} aria-label={t(isAiSidebarOpen ? "Close AI" : "Ask AI")} className="h-7 gap-1.5 px-2.5">
+          <Button size="sm" variant={isAiSidebarOpen ? "secondary" : "default"} onClick={toggleAiSidebar} aria-label={t(isAiSidebarOpen ? "Close AI" : "Ask AI")} className="h-7 gap-1.5 px-2.5 max-sm:h-10 max-sm:w-10">
             <SparklesIcon className="size-3.5" />
             <span className="max-sm:hidden">{t(isAiSidebarOpen ? "Close AI" : "Ask AI")}</span>
           </Button>

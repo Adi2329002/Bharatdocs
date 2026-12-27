@@ -7,37 +7,37 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-/** "large" has its name below, "row" beside it, and "icon" only in the tooltip. */
+/** "large" has its name below, "row" beside it, and "icon" only in the tooltip. On phones all are one finger-sized row. */
 type Look = "large" | "row" | "icon";
 
 const base =
   "flex shrink-0 items-center rounded transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40";
 const looks: Record<Look, string> = {
-  large: "h-[62px] min-w-[52px] flex-col justify-start gap-1 px-1.5 pt-1.5 text-[11px] leading-tight",
-  row: "h-7 gap-1.5 px-1.5 text-xs whitespace-nowrap",
-  icon: "h-7 min-w-7 justify-center px-1",
+  large: "h-[62px] min-w-[52px] flex-col justify-start gap-1 px-1.5 pt-1.5 text-[11px] leading-tight max-sm:h-10 max-sm:flex-row max-sm:justify-center max-sm:px-2 max-sm:pt-0 max-sm:text-sm",
+  row: "h-7 gap-1.5 px-1.5 text-xs whitespace-nowrap max-sm:h-10 max-sm:px-2.5 max-sm:text-sm",
+  icon: "h-7 min-w-7 justify-center px-1 max-sm:h-10 max-sm:min-w-10",
 };
 
-/** A named part of a tab. Controls stand in two rows, or one if they are large. */
-export function Group({ label: name, children }: { label: string; children: ReactNode }) {
+/** A named part of a tab. Controls stand in two rows, or one if they are large. On phones there is only one row, without the names. */
+export function Group({ label: name, className, children }: { label: string; className?: string; children: ReactNode }) {
   const label = useT()(name);
   return (
-    <div role="group" aria-label={label} className="flex shrink-0 flex-col justify-between border-e border-border px-2 last:border-e-0">
-      <div className="flex h-[62px] items-center gap-1">{children}</div>
-      <div aria-hidden className="pt-0.5 text-center text-[11px] leading-4 text-muted-foreground">{label}</div>
+    <div role="group" aria-label={label} className={cn("flex shrink-0 flex-col justify-between border-e border-border px-2 last:border-e-0 max-sm:px-1", className)}>
+      <div className="flex h-[62px] items-center gap-1 max-sm:h-10">{children}</div>
+      <div aria-hidden className="pt-0.5 text-center text-[11px] leading-4 text-muted-foreground max-sm:hidden">{label}</div>
     </div>
   );
 }
 
-export const Rows = ({ children }: { children: ReactNode }) => <div className="flex flex-col gap-1">{children}</div>;
-export const Row = ({ children }: { children: ReactNode }) => <div className="flex items-center gap-0.5">{children}</div>;
+export const Rows = ({ children }: { children: ReactNode }) => <div className="flex flex-col gap-1 max-sm:flex-row max-sm:items-center">{children}</div>;
+export const Row = ({ className, children }: { className?: string; children: ReactNode }) => <div className={cn("flex items-center gap-0.5", className)}>{children}</div>;
 
 function Face({ icon: Icon, label, look, swatch, hasMenu }: { icon: LucideIcon; label: string; look: Look; swatch?: string | null; hasMenu?: boolean }) {
   const arrow = hasMenu && <ChevronDownIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />;
   return (
     <>
       <span className="relative flex">
-        <Icon className={look === "large" ? "size-6 text-primary" : "size-[17px]"} strokeWidth={look === "large" ? 1.6 : 2} />
+        <Icon className={look === "large" ? "size-6 text-primary max-sm:size-5" : "size-[17px] max-sm:size-5"} strokeWidth={look === "large" ? 1.6 : 2} />
         {swatch !== undefined && <span className="absolute -bottom-1 start-0 h-[3px] w-full rounded-full" style={{ background: swatch ?? "currentColor" }} />}
       </span>
       {look === "large" ? (
@@ -137,7 +137,7 @@ export function MenuItem({ icon: Icon, label, keys, active, disabled, style, onS
       disabled={disabled}
       aria-pressed={active}
       onClick={() => { close(); onSelect(); }}
-      className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-start text-sm hover:bg-muted focus-visible:bg-muted focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
+      className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-start text-sm hover:bg-muted focus-visible:bg-muted max-sm:py-2.5 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
     >
       {Icon && <Icon className="size-4 shrink-0 text-muted-foreground" />}
       <span className="flex-1" style={style}>{children ?? t(label)}</span>

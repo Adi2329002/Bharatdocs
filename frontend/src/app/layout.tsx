@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import "@fontsource/inter/400.css";
 import "@fontsource/inter/500.css";
@@ -35,6 +35,9 @@ export const metadata: Metadata = {
   title: "BharatDocs",
   description: "The Indian Word Processor",
 };
+
+// The keyboard makes the page shorter instead of covering it, so the toolbar and the cursor stay in view on phones.
+export const viewport: Viewport = { width: "device-width", initialScale: 1, interactiveWidget: "resizes-content" };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const language = findLanguage((await cookies()).get(LANGUAGE_COOKIE)?.value);
